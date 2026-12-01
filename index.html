@@ -167,6 +167,8 @@ const FINISHES = [
   {c:'W',n:'White'},{c:'P',n:'Pecan'},{c:'A',n:'Beachwood'}
 ];
 const DEPTHS = ['21','23','25'];
+const NO_SLEEPER_DEPTH = '25'; // sleepers aren't made in 25″ seat depth
+const isSleeper = p => /Sleeper/.test(p.n);
 // Sizes: [length with Panel/Sock/Flared/Key arm, length with Track/Cigar arm, depth, height]
 const PROGRAMS = {
   sect: {name:'Sectional', blurb:'Build an L, U or chaise sectional piece by piece', pieces:[
@@ -247,7 +249,7 @@ function buildHTML(b, bi){
   const narrow = NARROW_ARMS.includes(b.arm);
   h += `<div class="step" id="b${bi}-items"><h3>3. Choose your ${b.prog==='sect'?'sectional pieces':'pieces'} ${b.prog==='sect'?'<small>— add them left to right as you face the sectional</small>':''}</h3>`;
   const catalog = `<div class="pieces" style="margin-top:10px">` +
-    P.pieces.map(p => `<div class="piece"><div class="nm">${esc(p.n)}<span class="code">${p.c} · ${sizeTxt(p,narrow)}</span></div><button type="button" aria-label="Add ${esc(p.n)}" onclick="addItem(${bi},'${p.c}')">+</button></div>`).join('') + `</div>`;
+    P.pieces.filter(p => !(b.depth===NO_SLEEPER_DEPTH && isSleeper(p))).map(p => `<div class="piece"><div class="nm">${esc(p.n)}<span class="code">${p.c} · ${sizeTxt(p,narrow)}</span></div><button type="button" aria-label="Add ${esc(p.n)}" onclick="addItem(${bi},'${p.c}')">+</button></div>`).join('') + `</div>`;
   if (b.items.length){
     h += `<ul class="chosen" style="margin-top:0">` + b.items.map((it,ii) => { const p = find(P.pieces,it.c); return `<li><span class="n">${ii+1}</span><span class="t">${esc(p.n)}<small>${p.c} · ${sizeTxt(p,narrow)}</small></span>
       <span class="qty"><button type="button" onclick="qty(${bi},${ii},-1)" aria-label="Less">−</button><input type="number" min="1" value="${it.q}" onchange="setQty(${bi},${ii},this.value)" aria-label="Quantity"><button type="button" onclick="qty(${bi},${ii},1)" aria-label="More">+</button></span>
@@ -255,6 +257,7 @@ function buildHTML(b, bi){
       <button type="button" onclick="delItem(${bi},${ii})" aria-label="Remove">✕</button></li>`; }).join('') + `</ul>`;
     if (b.prog==='sect'){ const w = runWidth(b); if (w) h += `<p class="hint">Left-facing / right-facing = the arm is on that side as you face the piece. Pieces in a straight run add up to about <b>${w}″</b> wide.</p>`; else h += `<p class="hint">Left-facing / right-facing = the arm is on that side as you face the piece.</p>`; }
   } else h += `<p class="hint">Tap + to add a piece. Your pieces show up here.</p>`;
+  if (b.depth===NO_SLEEPER_DEPTH) h += `<p class="hint">Sleepers aren't available in a 25″ seat depth.</p>`;
   h += catalog + `</div>`;
   // 4 arm
   h += `<div class="step" id="b${bi}-arm"><h3>4. Choose your arm</h3>${tiles(bi,'arm',ARMS,{icon:64})}<p class="hint">Track and Cigar arms are slimmer, so those pieces are a few inches shorter.</p></div>`;
@@ -289,6 +292,7 @@ function pick(bi, f, v){
   const b = S.builds[bi];
   if (f==='prog' && b.prog !== v){ b.items = []; }
   b[f] = (b[f]===v && f!=='prog') ? '' : v;
+  if (f==='depth' && b.depth===NO_SLEEPER_DEPTH && b.prog){ const P=PROGRAMS[b.prog]; b.items = b.items.filter(it => !isSleeper(find(P.pieces,it.c))); }
   if (f==='leg') b.fin = b.leg==='1' ? 'S' : (b.fin==='S' ? '' : b.fin);
   render(); clearMsg();
 }
