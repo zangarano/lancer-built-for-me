@@ -32,7 +32,17 @@ header.top p{margin:2px 0 0;color:var(--mute);font-size:14px}
 .tile.big b{font-size:17px}
 .tile.big span{color:var(--mute);font-size:14px}
 .tile.icon{width:104px}
-.spr{background-repeat:no-repeat;border-radius:4px;background-color:#fff}
+.tile svg.i{width:64px;height:64px;display:block}
+.dot{width:18px;height:18px;border-radius:50%;border:1px solid rgba(0,0,0,.25);flex:none}
+.tile.sw{flex-direction:row;gap:8px}
+/* icon styling */
+.i .o{fill:#fff;stroke:var(--navy);stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round}
+.i .f{fill:#dfe7f1;stroke:var(--navy);stroke-width:2.2;stroke-linejoin:round;stroke-linecap:round}
+.i .l{fill:none;stroke:var(--navy);stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.i .d{fill:none;stroke:var(--navy);stroke-width:1.4;stroke-dasharray:2 2.4;stroke-linecap:round}
+.i .w{fill:var(--navy);stroke:var(--navy);stroke-width:1.6;stroke-linejoin:round}
+.i .t{fill:var(--navy)}
+.i .g{stroke:#b8c2cd;stroke-width:1.6;stroke-linecap:round}
 .up{color:var(--warn);font-weight:700}
 .pieces{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}
 .piece{border:1px solid var(--line);border-radius:10px;padding:8px 10px;display:flex;align-items:center;gap:8px;background:#fff}
@@ -137,34 +147,37 @@ header.top p{margin:2px 0 0;color:var(--mute);font-size:14px}
 /* ================= PROGRAM DATA (Lancer Built For Me, October 2023 sheets) ================= */
 // Page 1 of Lancer's Built For Me sheet, saved next to this file (Lancer's site blocks hotlinking).
 // Option pictures appear only once bfm-sheet.jpg is present; otherwise tiles show labels only.
-const SHEET = 'bfm-sheet.jpg';
-let SHEET_OK = false;
-(() => { const i = new Image(); i.onload = () => { if (i.naturalWidth === 1500) { SHEET_OK = true; render(); } }; i.src = SHEET; })();
-// Icon crops on SHEET (natural px: x, y, w, h)
+// Option icons — line drawings (arms from the front, backs from the side, legs at the base)
+const seat = `<path class="o" d="M26 20h30v14H26z"/><path class="f" d="M24 34h33v8H24z"/><path class="o" d="M22 42h36v10H22z"/><path class="g" d="M6 56h52"/>`;
 const ARMS = [
-  {c:'1',  n:'Panel',            r:[159,1497,118,117]},
-  {c:'1T', n:'Panel with Tacks', up:true, r:[338,1497,118,117]},
-  {c:'2',  n:'Sock',             r:[561,1497,118,117]},
-  {c:'4',  n:'Track',            r:[740,1497,118,117]},
-  {c:'5',  n:'Flared',           r:[923,1497,118,117]},
-  {c:'6',  n:'Cigar',            r:[1105,1497,118,117]},
-  {c:'7',  n:'Key',              r:[1273,1497,118,117]},
+ {c:'1', n:'Panel', svg: seat+`<path class="f" d="M8 52V27a10 10 0 0 1 20 0v25z"/><path class="l" d="M12 52V28a6 6 0 0 1 12 0v24"/>`},
+ {c:'1T', n:'Panel with Tacks', up:true, svg: seat+`<path class="f" d="M8 52V27a10 10 0 0 1 20 0v25z"/><path class="l" d="M12 52V28a6 6 0 0 1 12 0v24"/>`+
+    [[12,47],[12,41],[12,35],[12.6,29.5],[15,25.2],[18,23.6],[21,25.2],[23.4,29.5],[24,35],[24,41],[24,47]].map(([x,y])=>`<circle class="t" cx="${x}" cy="${y}" r="1.15"/>`).join('')},
+ {c:'2', n:'Sock', svg: seat+`<path class="f" d="M11 52V30h14v22z"/><circle class="f" cx="18" cy="26" r="9"/>`+[0,60,120,180,240,300].map(a=>{const r=a*Math.PI/180;return `<path class="l" d="M${18+2.6*Math.cos(r)} ${26+2.6*Math.sin(r)}L${18+7.5*Math.cos(r)} ${26+7.5*Math.sin(r)}"/>`}).join('')+`<circle class="t" cx="18" cy="26" r="1.8"/>`},
+ {c:'4', n:'Track', svg: seat+`<rect class="f" x="11" y="22" width="13" height="30" rx="1.5"/><path class="l" d="M14.5 25.5h6"/>`},
+ {c:'5', n:'Flared', svg: seat+`<path class="f" d="M13 52V36C13 30 8 27 7 23.5 6.5 21.5 7.5 20 10 20h11c2.5 0 3 1.5 3 3.5V52z"/><path class="l" d="M10 23.5c2 4 6 7 6.5 12V52"/>`},
+ {c:'6', n:'Cigar', svg: seat+`<path class="f" d="M12 52V25.5a6 6 0 0 1 12 0V52z"/><ellipse class="l" cx="18" cy="25.5" rx="3.2" ry="3.2"/>`},
+ {c:'7', n:'Key', svg: seat+`<path class="f" d="M12 52V31H8.5V21h15.5v31z"/><path class="l" d="M12 31h4"/>`},
 ];
+// Backs: side view, facing right. Frame back on the left, seat to the right.
+const frame = `<path class="o" d="M8 10h7v34H8z"/><path class="o" d="M8 44h50v8H8z"/><path class="f" d="M15 36h43v8H15z"/><path class="g" d="M4 56h56"/>`;
 const BACKS = [
-  {c:'1', n:'Attached Knife', r:[237,1783,118,119]},
-  {c:'2', n:'Loose Knife',    r:[545,1783,118,119]},
-  {c:'3', n:'Attached Box',   r:[854,1783,118,119]},
-  {c:'4', n:'Loose Box',      r:[1162,1783,118,119]},
+ {c:'1', n:'Attached Knife', svg: frame+`<path class="f" d="M15 11c13 3 18 11 17 25H15z"/><path class="d" d="M17.5 14v20"/>`},
+ {c:'2', n:'Loose Knife',    svg: frame+`<path class="f" d="M19 11c14 3 19 12 17 25-8 0-13-1-17-3 2-7 2-15 0-22z"/>`},
+ {c:'3', n:'Attached Box',   svg: frame+`<path class="f" d="M15 11h16v25H15z"/><path class="l" d="M26 11v25"/><path class="d" d="M17.5 14v20"/>`},
+ {c:'4', n:'Loose Box',      svg: frame+`<path class="f" d="M19 11.5l15 1.6-1.6 22.9-14.4-.8z"/><path class="l" d="M29 12.6l-1.5 23"/>`},
 ];
+// Legs: front corner of the sofa base, close up
+const base = `<path class="f" d="M6 14h52v22H6z"/><path class="l" d="M6 20h52"/><path class="g" d="M4 56h56"/>`;
 const LEGS = [
-  {c:'1', n:'Skirted', up:true,    r:[150,2067,100,121]},
-  {c:'2', n:'Block',               r:[329,2067,94,121]},
-  {c:'3', n:'Square',              r:[502,2067,111,121]},
-  {c:'6', n:'Carolina Bun Foot',   r:[657,2067,153,121]},
+ {c:'1', n:'Skirted', up:true, svg: `<path class="f" d="M6 14h52v20H6z"/><path class="l" d="M6 20h52"/><path class="f" d="M6 34h52v20H6z"/><path class="l" d="M32 34v20M28 34l4 4 4-4"/><path class="g" d="M4 56h56"/>`},
+ {c:'2', n:'Block', svg: base+`<path class="w" d="M10 36h10l-1 10h-8z"/><path class="w" d="M44 36h10l-1 10h-8z"/>`},
+ {c:'3', n:'Square', svg: base+`<path class="w" d="M10 36h8l-1.5 18h-5z"/><path class="w" d="M46 36h8l-1.5 18h-5z"/>`},
+ {c:'6', n:'Carolina Bun Foot', svg: base+`<path class="w" d="M11 36h10v3H11z"/><ellipse class="w" cx="16" cy="46" rx="7" ry="7"/><path class="w" d="M43 36h10v3H43z"/><ellipse class="w" cx="48" cy="46" rx="7" ry="7"/>`},
 ];
 const FINISHES = [
-  {c:'C',n:'Cherry'},{c:'B',n:'Black'},{c:'D',n:'Driftwood'},{c:'O',n:'Oak'},
-  {c:'W',n:'White'},{c:'P',n:'Pecan'},{c:'A',n:'Beachwood'}
+  {c:'C',n:'Cherry',h:'#7b3a2a'},{c:'B',n:'Black',h:'#1c1c1c'},{c:'D',n:'Driftwood',h:'#9d9387'},{c:'O',n:'Oak',h:'#b78a52'},
+  {c:'W',n:'White',h:'#f5f3ee'},{c:'P',n:'Pecan',h:'#8a5730'},{c:'A',n:'Beachwood',h:'#d6b98e'}
 ];
 const DEPTHS = ['21','23','25'];
 const NO_SLEEPER_DEPTH = '25'; // sleepers aren't made in 25″ seat depth
@@ -217,15 +230,10 @@ const esc = s => String(s??'').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;',
 const find = (arr,c) => arr.find(x => x.c === c);
 
 /* ================= RENDER ================= */
-function spr(r, box){
-  if (!SHEET_OK) return '';
-  const s = box / Math.max(r[2], r[3]);
-  return `<div class="spr" style="width:${Math.round(r[2]*s)}px;height:${Math.round(r[3]*s)}px;background-image:url('${SHEET}');background-size:${Math.round(1500*s)}px auto;background-position:-${Math.round(r[0]*s)}px -${Math.round(r[1]*s)}px"></div>`;
-}
 function tiles(bi, field, list, opts={}){
   const b = S.builds[bi];
-  return `<div class="tiles">` + list.map(o => `<button type="button" class="tile ${opts.icon?'icon':''} ${b[field]===o.c?'on':''}" onclick="pick(${bi},'${field}','${o.c}')">
-      ${opts.icon && o.r ? spr(o.r, opts.icon) : ''}
+  return `<div class="tiles">` + list.map(o => `<button type="button" class="tile ${opts.icon?'icon':''} ${o.h?'sw':''} ${b[field]===o.c?'on':''}" onclick="pick(${bi},'${field}','${o.c}')">
+      ${o.svg ? `<svg class="i" viewBox="0 0 64 64" aria-hidden="true">${o.svg}</svg>` : ''}${o.h ? `<span class="dot" style="background:${o.h}"></span>` : ''}
       <span>${esc(o.n)}${o.up?'<span class="up">*</span>':''}</span>${opts.nocode?'':`<span class="code">${esc(o.c)}</span>`}</button>`).join('') + `</div>`;
 }
 function render(){
