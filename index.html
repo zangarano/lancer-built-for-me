@@ -207,7 +207,7 @@ const NARROW_ARMS = ['4','6']; // Track, Cigar → shorter lengths
 /* ================= STATE ================= */
 const KEY = 'lancer-bfm-v1';
 let S = load() || {builds:[newBuild()], cust:{}};
-function newBuild(){ return {prog:'', cover:'', depth:'', items:[], arm:'', back:'', leg:'', fin:'', fabric:'', color:''}; }
+function newBuild(){ return {prog:'', cover:'', depth:'', items:[], arm:'', back:'', leg:'', fin:'', fabric:'', color:'', core:''}; }
 function load(){ try{ return JSON.parse(localStorage.getItem(KEY)); }catch(e){ return null; } }
 function save(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} }
 const $ = id => document.getElementById(id);
@@ -269,6 +269,10 @@ function buildHTML(b, bi){
     <div class="f"><label>${b.cover||'Fabric / leather'} name <span class="req">*</span></label><input value="${esc(b.fabric)}" oninput="setv(${bi},'fabric',this.value)" placeholder="Pattern name"></div>
     <div class="f"><label>Color / number</label><input value="${esc(b.color)}" oninput="setv(${bi},'color',this.value)"></div></div>
     <p class="hint">Not sure yet? Write the swatch you're considering and your dealer can help you finalize it.</p></div>`;
+  // 9 cushion core (free text — dealer writes it in)
+  h += `<div class="step" id="b${bi}-core"><h3>${(b.leg && b.leg!=='1')?9:8}. Cushion core</h3><div class="grid">
+    <div class="f"><label>Cushion core</label><input value="${esc(b.core||'')}" oninput="setv(${bi},'core',this.value)" placeholder="Dealer to fill in"></div></div>
+    <p class="hint">Your dealer will help you choose a cushion core and can fill this in for you.</p></div>`;
   return h + `</div>`;
 }
 function sizeTxt(p, narrow){ const L = narrow && !p.armless ? p.s[1] : p.s[0]; return `${L}″W × ${p.s[2]}″D × ${p.s[3]}″H`; }
@@ -348,8 +352,8 @@ function printHTML(){
     const dc = depthCode(b);
     h += `<div class="p-build"><h2>${S.builds.length>1?`Build ${bi+1} — `:''}${P.name}</h2>
       <p class="p-sum">${b.depth}″ seat depth in ${b.cover.toLowerCase()} <b>${esc(b.fabric)}${b.color?' '+esc(b.color):''}</b>, ${arm.n.toLowerCase()} arm${arm.up?'*':''}, ${back.n.toLowerCase()} back, ${leg.n.toLowerCase()} leg${leg.up?'*':''}${b.leg==='1'?'':' in '+fin.n.toLowerCase()}.</p>
-      <table><tr><th>Seat depth</th><th>Arm</th><th>Back</th><th>Leg</th><th>Leg finish</th><th>${b.cover}</th></tr>
-      <tr><td>${dc} · ${b.depth}″${b.cover==='Leather'?' Leather':''}</td><td>${arm.c} · ${arm.n}${arm.up?'*':''}</td><td>${back.c} · ${back.n}</td><td>${leg.c} · ${leg.n}${leg.up?'*':''}</td><td>${fin.c} · ${fin.n}${b.leg==='1'?'*':''}</td><td>${esc(b.fabric)}${b.color?' — '+esc(b.color):''}</td></tr></table>
+      <table><tr><th>Seat depth</th><th>Arm</th><th>Back</th><th>Leg</th><th>Leg finish</th><th>${b.cover}</th><th>Cushion core</th></tr>
+      <tr><td>${dc} · ${b.depth}″${b.cover==='Leather'?' Leather':''}</td><td>${arm.c} · ${arm.n}${arm.up?'*':''}</td><td>${back.c} · ${back.n}</td><td>${leg.c} · ${leg.n}${leg.up?'*':''}</td><td>${fin.c} · ${fin.n}${b.leg==='1'?'*':''}</td><td>${esc(b.fabric)}${b.color?' — '+esc(b.color):''}</td><td>${esc(b.core||'')}</td></tr></table>
       <table style="margin-top:6px"><tr>${b.prog==='sect'?'<th>Pos.</th>':''}<th>Item</th><th>Description</th><th>Qty</th><th>Approx. size (W × D × H)</th><th>Option codes (steps 1–6)</th></tr>` +
       b.items.map((it,ii) => { const p = find(P.pieces,it.c); return `<tr>${b.prog==='sect'?`<td>${ii+1}</td>`:''}<td>${p.c}</td><td>${esc(p.n)}</td><td>${it.q}</td><td>${sizeTxt(p, NARROW_ARMS.includes(b.arm))}</td><td>${[dc,p.c,arm.c,back.c,leg.c,fin.c].join(' · ')}</td></tr>`; }).join('') + `</table>`;
     if (b.prog==='sect') { const w = runWidth(b); h += `<p class="p-note">Sectional pieces listed left to right as you face it. LF/RF = arm on the left/right as you face the piece.${w?` Straight run ≈ ${w}″ wide.`:''}</p>`; }
