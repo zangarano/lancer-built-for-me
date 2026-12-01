@@ -49,6 +49,14 @@ header.top p{margin:2px 0 0;color:var(--mute);font-size:14px}
 .piece .nm{flex:1;font-size:15px}
 .piece .nm .code{display:block;font-size:11px;color:var(--mute);font-weight:600}
 .piece button{border:1px solid var(--navy);background:#fff;color:var(--navy);border-radius:8px;min-width:40px;height:40px;cursor:pointer;font-weight:700}
+.plan{background:#fafbfc;border:1px solid var(--line);border-radius:10px;padding:10px;margin-top:10px;display:flex;justify-content:center}
+.plan svg,.p-plan svg{max-width:100%;height:auto}
+.sect .f{fill:#dfe7f1;stroke:var(--navy);stroke-width:var(--sw);stroke-linejoin:round}
+.sect .o{fill:#fff;stroke:var(--navy);stroke-width:var(--sw);stroke-linejoin:round}
+.sect .l{fill:none;stroke:var(--navy);stroke-width:calc(var(--sw)*.7);stroke-linecap:round}
+.sect .pn{fill:var(--navy)}.sect .pt{fill:#fff;font:700 11px sans-serif;text-anchor:middle}
+.sect .pc{fill:var(--mute);font:700 10px sans-serif;text-anchor:middle}
+.sect .dm{stroke:#8a95a3;stroke-width:1;fill:none}.sect .dt{fill:var(--mute);font:600 11px sans-serif;text-anchor:middle}
 .chosen{margin:12px 0 0;padding:0;list-style:none}
 .chosen li{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;margin-bottom:6px;background:#fafbfc}
 .chosen li .n{width:22px;color:var(--mute);font-weight:700}
@@ -101,6 +109,7 @@ header.top p{margin:2px 0 0;color:var(--mute);font-size:14px}
   table{width:100%;border-collapse:collapse;font-size:9.5pt}
   th,td{border:1px solid #aaa;padding:3px 5px;text-align:left;vertical-align:top}
   th{background:#eef1f5;font-size:8.5pt}
+  .p-plan{display:flex;justify-content:center;margin:6px 0 0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
   .p-note{font-size:8.5pt;color:#444;margin:4px 0 0}
   .p-sig{display:grid;grid-template-columns:2fr 1fr 2fr 1fr;gap:16px;margin-top:26px;font-size:8.5pt;color:#444}
   .p-sig div{border-top:1px solid #000;padding-top:2px}
@@ -229,6 +238,98 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s??'').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const find = (arr,c) => arr.find(x => x.c === c);
 
+/* ================= SECTIONAL DRAWING ================= */
+// Top-down sectional drawing, built from the pieces in order (left to right as you face it).
+// Uses the same line-icon style as the option tiles.
+const CORNER_END   = ['CL','CA'];        // corner built into the right end → turn after
+const CORNER_START = ['CR','CB'];        // corner built into the left end → turn before
+const WEDGES       = ['WE','PW'];        // a corner on its own
+const ARM_START    = ['LS','LL','LC','LCH','QL','CL','CA'];
+const ARM_END      = ['RS','RL','RC','RCH','QR','CR','CB'];
+const BACK = 7, ARMW = 6;
+
+function sectSVG(items, pieces, opts = {}){
+  const narrow = !!opts.narrow, maxW = opts.width || 420, maxH = opts.height || 300;
+  const pc = c => pieces.find(p => p.c === c);
+  const plen = (p) => (narrow && !p.armless) ? p.s[1] : p.s[0];
+  // expand qty, keep position numbers
+  const list = []; items.forEach((it, i) => { for (let q = 0; q < it.q; q++) list.push({c: it.c, pos: i + 1}); });
+  const main = list.filter(x => x.c !== 'OT'), otts = list.filter(x => x.c === 'OT');
+  if (!main.length) return '';
+  // split into straight segments to pick the starting direction
+  const segLen = [0]; main.forEach(x => {
+    const p = pc(x.c), L = plen(p), D = 37;
+    if (CORNER_START.includes(x.c)) { segLen.push(0); segLen[segLen.length - 1] += L - D; }
+    else if (CORNER_END.includes(x.c)) { segLen[segLen.length - 1] += L - D; segLen.push(0); }
+    else if (WEDGES.includes(x.c)) segLen.push(0);
+    else segLen[segLen.length - 1] += L;
+  });
+  const turns = segLen.length - 1;
+  let d = turns === 0 ? [1, 0] : turns === 1 ? (segLen[0] >= segLen[1] ? [1, 0] : [0, -1]) : [0, -1];
+  let pt = [0, 0];
+  const shapes = [], labels = [], PTS = [];
+  const add = (v, a, k) => [v[0] + a[0] * k, v[1] + a[1] * k];
+  const left = v => [v[1], -v[0]];                 // back side (screen coords)
+  const turn = () => { d = [-d[1], d[0]]; };       // turn toward the viewer
+  const poly = (pts, cls) => (PTS.push(...pts), shapes.push(`<path class="${cls}" d="M${pts.map(q => q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join('L')}z"/>`));
+  const rectAlong = (p0, L, D0, D1, cls) => { const n = left(d); const a = add(p0, n, -D0), b = add(add(p0, d, L), n, -D0), c = add(add(p0, d, L), n, -D1), e = add(p0, n, -D1); poly([a, b, c, e], cls); };
+  const straight = (L, D, armS, armE, pos, code, chaise) => {
+    rectAlong(pt, L, 0, D, 'f');                                   // body
+    rectAlong(pt, L, 0, BACK, 'o');                                // back
+    let s0 = 0, s1 = L;
+    if (armS) { rectAlong(pt, ARMW, 0, D, 'o'); s0 = ARMW; }
+    if (armE) { rectAlong(add(pt, d, L - ARMW), ARMW, 0, D, 'o'); s1 = L - ARMW; }
+    const seatL = s1 - s0, n = Math.max(1, Math.round(seatL / (chaise ? 99 : 30)));
+    for (let i = 1; i < n; i++) { const q = add(pt, d, s0 + seatL * i / n); const nn = left(d); shapes.push(`<path class="l" d="M${add(q, nn, -BACK).join(' ')}L${add(q, nn, -D).join(' ')}"/>`); }
+    labels.push({at: add(add(pt, d, L / 2), left(d), -(BACK + (D - BACK) / 2)), pos, code});
+    pt = add(pt, d, L);
+  };
+  const corner = (D, pos, code, pie) => {
+    const n = left(d);
+    if (pie) {
+      // Curved pie wedge: true quarter-circle back, centered on the inside front corner
+      const I = add(pt, n, -D), A = pt, C = add(I, d, D), r = D - BACK;
+      const A2 = add(I, n, r), C2 = add(I, d, r);
+      const mid = add(add(I, d, D * Math.SQRT1_2), n, D * Math.SQRT1_2);
+      PTS.push(A, C, I, mid);
+      const f = q => q[0].toFixed(1) + ' ' + q[1].toFixed(1);
+      shapes.push(`<path class="f" d="M${f(I)}L${f(A)}A${D} ${D} 0 0 1 ${f(C)}z"/>`);
+      shapes.push(`<path class="o" d="M${f(A)}A${D} ${D} 0 0 1 ${f(C)}L${f(C2)}A${r} ${r} 0 0 0 ${f(A2)}z"/>`);
+    } else {
+      const inner = add(add(pt, d, D - BACK), n, -BACK), outer = add(pt, n, -D);
+      rectAlong(pt, D, 0, D, 'f');
+      rectAlong(pt, D, 0, BACK, 'o');                                // back on travel side
+      rectAlong(add(pt, d, D - BACK), BACK, BACK, D, 'o');           // back on the turned side
+      shapes.push(`<path class="l" d="M${inner.join(' ')}L${outer.join(' ')}"/>`);
+    }
+    if (pos) labels.push({at: pie ? add(add(pt, d, D * .42), n, -D * .58) : add(add(pt, d, D / 2 - 2), n, -(D / 2 + 2)), pos, code});
+    pt = add(pt, d, D); turn(); pt = add(pt, d, D);
+  };
+  main.forEach(x => {
+    const p = pc(x.c), L = plen(p), D = p.s[2], aS = ARM_START.includes(x.c), aE = ARM_END.includes(x.c);
+    if (WEDGES.includes(x.c)) corner(37, x.pos, x.c, x.c === 'PW');
+    else if (CORNER_START.includes(x.c)) { const save = labels.length; corner(37, 0, ''); straight(L - 37, D, false, aE, x.pos, x.c); }
+    else if (CORNER_END.includes(x.c)) { straight(L - 37, D, aS, false, x.pos, x.c); corner(37, 0, ''); }
+    else straight(L, D, aS, aE, x.pos, x.c, /CH$/.test(x.c));
+  });
+  // bounds of the main piece
+  const xs = PTS.map(q => q[0]), ys = PTS.map(q => q[1]);
+  let x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const yMain = y1;
+  // ottomans: in front, centered
+  otts.forEach((x, i) => { const p = pc(x.c), w = p.s[0], dd = p.s[1]; const cx = (x0 + x1) / 2 + (i - (otts.length - 1) / 2) * (w + 6), y = y1 + 14;
+    shapes.push(`<rect class="f" x="${cx - w / 2}" y="${y}" width="${w}" height="${dd}" rx="3"/>`); labels.push({at: [cx, y + dd / 2], pos: x.pos, code: 'OT'}); y1 = Math.max(y1, y + dd); });
+  const W = x1 - x0, H = y1 - y0, pad = 26;
+  const k = Math.min((maxW - 2 * pad) / W, (maxH - 2 * pad) / H, 3.2);
+  const vw = W * k + 2 * pad, vh = H * k + 2 * pad;
+  const tx = v => ((v - x0) * k + pad).toFixed(1), ty = v => ((v - y0) * k + pad).toFixed(1);
+  const g = `<g transform="translate(${pad - x0 * k} ${pad - y0 * k}) scale(${k})" style="--sw:${(2 / k).toFixed(3)}">${shapes.join('')}</g>`;
+  const lab = labels.map(l => `<g transform="translate(${tx(l.at[0])} ${ty(l.at[1])})"><circle class="pn" r="9"/><text class="pt" dy="3.6">${l.pos}</text><text class="pc" dy="20">${l.code}</text></g>`).join('');
+  const dim = `<path class="dm" d="M${pad} ${pad - 12}H${(W * k + pad).toFixed(1)}M${pad} ${pad - 16}v8M${(W * k + pad).toFixed(1)} ${pad - 16}v8"/><text class="dt" x="${(W * k / 2 + pad).toFixed(1)}" y="${pad - 15}">≈ ${Math.round(W)}″</text>` +
+    (turns ? `<path class="dm" d="M${(W * k + pad + 12).toFixed(1)} ${pad}V${((yMain - y0) * k + pad).toFixed(1)}M${(W * k + pad + 8).toFixed(1)} ${pad}h8M${(W * k + pad + 8).toFixed(1)} ${((yMain - y0) * k + pad).toFixed(1)}h8"/><text class="dt" transform="translate(${(W * k + pad + 22).toFixed(1)} ${((yMain - y0) * k / 2 + pad).toFixed(1)}) rotate(90)">≈ ${Math.round(yMain - y0)}″</text>` : '');
+  return `<svg class="sect" viewBox="-4 -4 ${(vw + 40).toFixed(0)} ${(vh + 16).toFixed(0)}" width="${(vw + 40).toFixed(0)}">${g}${lab}${dim}</svg>`;
+}
+
 /* ================= RENDER ================= */
 function tiles(bi, field, list, opts={}){
   const b = S.builds[bi];
@@ -263,6 +364,7 @@ function buildHTML(b, bi){
       <span class="qty"><button type="button" onclick="qty(${bi},${ii},-1)" aria-label="Less">−</button><input type="number" min="1" value="${it.q}" onchange="setQty(${bi},${ii},this.value)" aria-label="Quantity"><button type="button" onclick="qty(${bi},${ii},1)" aria-label="More">+</button></span>
       ${b.prog==='sect'?`<button type="button" onclick="move(${bi},${ii},-1)" aria-label="Move left">↑</button><button type="button" onclick="move(${bi},${ii},1)" aria-label="Move right">↓</button>`:''}
       <button type="button" onclick="delItem(${bi},${ii})" aria-label="Remove">✕</button></li>`; }).join('') + `</ul>`;
+    if (b.prog==='sect'){ const svg = sectSVG(b.items, P.pieces, {narrow: NARROW_ARMS.includes(b.arm), width:560, height:340}); if (svg) h += `<div class="plan" aria-label="Drawing of your sectional from above">${svg}</div>`; }
     if (b.prog==='sect'){ const w = runWidth(b); if (w) h += `<p class="hint">Left-facing / right-facing = the arm is on that side as you face the piece. Pieces in a straight run add up to about <b>${w}″</b> wide.</p>`; else h += `<p class="hint">Left-facing / right-facing = the arm is on that side as you face the piece.</p>`; }
   } else h += `<p class="hint">Tap + to add a piece. Your pieces show up here.</p>`;
   if (b.depth===NO_SLEEPER_DEPTH) h += `<p class="hint">Sleepers aren't available in a 25″ seat depth.</p>`;
@@ -368,7 +470,8 @@ function printHTML(){
       <tr><td>${dc} · ${b.depth}″${b.cover==='Leather'?' Leather':''}</td><td>${arm.c} · ${arm.n}${arm.up?'*':''}</td><td>${back.c} · ${back.n}</td><td>${leg.c} · ${leg.n}${leg.up?'*':''}</td><td>${fin.c} · ${fin.n}${b.leg==='1'?'*':''}</td><td>${esc(b.fabric)}${b.color?' — '+esc(b.color):''}</td><td>${esc(b.core||'')}</td></tr></table>
       <table style="margin-top:6px"><tr>${b.prog==='sect'?'<th>Pos.</th>':''}<th>Item</th><th>Description</th><th>Qty</th><th>Approx. size (W × D × H)</th><th>Option codes (steps 1–6)</th></tr>` +
       b.items.map((it,ii) => { const p = find(P.pieces,it.c); return `<tr>${b.prog==='sect'?`<td>${ii+1}</td>`:''}<td>${p.c}</td><td>${esc(p.n)}</td><td>${it.q}</td><td>${sizeTxt(p, NARROW_ARMS.includes(b.arm))}</td><td>${[dc,p.c,arm.c,back.c,leg.c,fin.c].join(' · ')}</td></tr>`; }).join('') + `</table>`;
-    if (b.prog==='sect') { const w = runWidth(b); h += `<p class="p-note">Sectional pieces listed left to right as you face it. LF/RF = arm on the left/right as you face the piece.${w?` Straight run ≈ ${w}″ wide.`:''}</p>`; }
+    if (b.prog==='sect') { const svg = sectSVG(b.items, P.pieces, {narrow: NARROW_ARMS.includes(b.arm), width:420, height:220}); if (svg) h += `<div class="p-plan">${svg}</div>`; }
+    if (b.prog==='sect') { const w = runWidth(b); h += `<p class="p-note">Drawing is from above, front at the bottom; approximate. Sectional pieces listed left to right as you face it. LF/RF = arm on the left/right as you face the piece.${w?` Straight run ≈ ${w}″ wide.`:''}</p>`; }
     h += `</div>`;
   });
   if ((c.notes||'').trim()) h += `<div class="p-build"><h2>Notes</h2><div style="white-space:pre-wrap;font-size:10pt">${esc(c.notes)}</div></div>`;
