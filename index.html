@@ -56,6 +56,10 @@ header.top p{margin:2px 0 0;color:var(--mute);font-size:14px}
 .sect .l{fill:none;stroke:var(--navy);stroke-width:calc(var(--sw)*.7);stroke-linecap:round}
 .sect .pn{fill:var(--navy)}.sect .pt{fill:#fff;font:700 11px sans-serif;text-anchor:middle}
 .sect .pc{fill:var(--mute);font:700 10px sans-serif;text-anchor:middle}
+.sect .fe{stroke:var(--navy);stroke-width:calc(var(--sw)*2.2);stroke-linecap:round}
+.pplan{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end;justify-content:center}
+.pcard{text-align:center}.pcard svg{max-width:100%;height:auto}
+.pcap{font-size:13px;color:var(--ink)}.pcap span{color:var(--mute);font-size:11px;font-weight:600}
 .sect .dm{stroke:#8a95a3;stroke-width:1;fill:none}.sect .dt{fill:var(--mute);font:600 11px sans-serif;text-anchor:middle}
 .chosen{margin:12px 0 0;padding:0;list-style:none}
 .chosen li{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;margin-bottom:6px;background:#fafbfc}
@@ -325,7 +329,7 @@ function sectSVG(items, pieces, opts = {}){
   let x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
   const yMain = y1;
   // ottomans: in front, centered
-  otts.forEach((x, i) => { const p = pc(x.c), w = p.s[0], dd = p.s[1]; const cx = (x0 + x1) / 2 + (i - (otts.length - 1) / 2) * (w + 6), y = y1 + 14;
+  otts.forEach((x, i) => { const p = pc(x.c), w = p.s[0], dd = p.s[2]; const cx = (x0 + x1) / 2 + (i - (otts.length - 1) / 2) * (w + 6), y = y1 + 14;
     shapes.push(`<rect class="f" x="${cx - w / 2}" y="${y}" width="${w}" height="${dd}" rx="3"/>`); labels.push({at: [cx, y + dd / 2], pos: x.pos, code: 'OT'}); y1 = Math.max(y1, y + dd); });
   const W = x1 - x0, H = y1 - y0, pad = 26;
   const k = Math.min((maxW - 2 * pad) / W, (maxH - 2 * pad) / H, 3.2);
@@ -336,6 +340,32 @@ function sectSVG(items, pieces, opts = {}){
   const dim = `<path class="dm" d="M${pad} ${pad - 12}H${(W * k + pad).toFixed(1)}M${pad} ${pad - 16}v8M${(W * k + pad).toFixed(1)} ${pad - 16}v8"/><text class="dt" x="${(W * k / 2 + pad).toFixed(1)}" y="${pad - 15}">≈ ${Math.round(W)}″</text>` +
     (turns ? `<path class="dm" d="M${(W * k + pad + 12).toFixed(1)} ${pad}V${((yMain - y0) * k + pad).toFixed(1)}M${(W * k + pad + 8).toFixed(1)} ${pad}h8M${(W * k + pad + 8).toFixed(1)} ${((yMain - y0) * k + pad).toFixed(1)}h8"/><text class="dt" transform="translate(${(W * k + pad + 22).toFixed(1)} ${((yMain - y0) * k / 2 + pad).toFixed(1)}) rotate(90)">≈ ${Math.round(yMain - y0)}″</text>` : '');
   return `<svg class="sect" viewBox="-4 -4 ${(vw + 40).toFixed(0)} ${(vh + 16).toFixed(0)}" width="${(vw + 40).toFixed(0)}">${g}${lab}${dim}</svg>`;
+}
+
+/* ================= SINGLE-PIECE DRAWINGS ================= */
+// Top view to scale, back along the top, front edge in bold, arms on both sides (ottoman none).
+// All pieces in one build share a scale, like the Markson's form.
+function pieceSVG(p, narrow, k){
+  const L = (narrow && !p.armless) ? p.s[1] : p.s[0], D = p.s[2];
+  const arm = p.armless ? 0 : (narrow ? 4.5 : 8), back = p.armless ? 0 : 8;
+  const seat = L - 2*arm, n = p.armless ? 1 : Math.max(1, Math.round(seat / 27));
+  const pad = 18, W = L*k, H = D*k, sw = (2/k).toFixed(3);
+  let g = `<rect class="f" x="0" y="0" width="${L}" height="${D}" rx="${p.armless?2:0}"/>`;
+  if (back) g += `<rect class="o" x="0" y="0" width="${L}" height="${back}"/>`;
+  if (arm) g += `<rect class="o" x="0" y="0" width="${arm}" height="${D}"/><rect class="o" x="${L-arm}" y="0" width="${arm}" height="${D}"/>`;
+  for (let i = 1; i < n; i++){ const x = arm + seat*i/n; g += `<path class="l" d="M${x} ${back}V${D}"/>`; }
+  g += `<path class="fe" d="M0 ${D}H${L}"/>`;
+  const vw = W + 2*pad + 26, vh = H + 2*pad;
+  return `<svg class="sect" viewBox="0 0 ${vw.toFixed(0)} ${vh.toFixed(0)}" width="${vw.toFixed(0)}"><g transform="translate(${pad} ${pad}) scale(${k})" style="--sw:${sw}">${g}</g>`+
+    `<path class="dm" d="M${pad} ${pad-8}H${(pad+W).toFixed(1)}M${pad} ${pad-12}v8M${(pad+W).toFixed(1)} ${pad-12}v8"/><text class="dt" x="${(pad+W/2).toFixed(1)}" y="${pad-11}">${L}″</text>`+
+    `<path class="dm" d="M${(pad+W+8).toFixed(1)} ${pad}V${(pad+H).toFixed(1)}M${(pad+W+4).toFixed(1)} ${pad}h8M${(pad+W+4).toFixed(1)} ${(pad+H).toFixed(1)}h8"/><text class="dt" transform="translate(${(pad+W+18).toFixed(1)} ${(pad+H/2).toFixed(1)}) rotate(90)">${D}″</text></svg>`;
+}
+function piecesHTML(b, maxW){
+  const P = PROGRAMS[b.prog], narrow = NARROW_ARMS.includes(b.arm);
+  if (!b.items.length) return '';
+  const ps = b.items.map(it => find(P.pieces, it.c));
+  const k = Math.min(2.2, ...ps.map(p => Math.min(maxW / p.s[0], 110 / p.s[2])));
+  return b.items.map((it, i) => `<div class="pcard">${pieceSVG(ps[i], narrow, k)}<div class="pcap">${it.q > 1 ? it.q+' × ' : ''}${esc(ps[i].n)} <span>${ps[i].c}</span></div></div>`).join('');
 }
 
 /* ================= RENDER ================= */
@@ -373,6 +403,7 @@ function buildHTML(b, bi){
       ${b.prog==='sect'?`<button type="button" onclick="move(${bi},${ii},-1)" aria-label="Move left">↑</button><button type="button" onclick="move(${bi},${ii},1)" aria-label="Move right">↓</button>`:''}
       <button type="button" onclick="delItem(${bi},${ii})" aria-label="Remove">✕</button></li>`; }).join('') + `</ul>`;
     if (b.prog==='sect'){ const svg = sectSVG(b.items, P.pieces, {narrow: NARROW_ARMS.includes(b.arm), width:560, height:340}); if (svg) h += `<div class="plan" aria-label="Drawing of your sectional from above">${svg}</div>`; }
+    if (b.prog==='stat') h += `<div class="plan pplan" aria-label="Drawings of your pieces from above">${piecesHTML(b, 240)}</div><p class="hint">Drawn from above, to scale, front edge in bold.</p>`;
     if (cornerClash(b)) h += `<p class="hint bad">Two corner pieces can't sit next to each other. Put a sofa, loveseat or chair between them, or remove one.</p>`;
     if (b.prog==='sect'){ const w = runWidth(b); if (w) h += `<p class="hint">Left-facing / right-facing = the arm is on that side as you face the piece. Pieces in a straight run add up to about <b>${w}″</b> wide.</p>`; else h += `<p class="hint">Left-facing / right-facing = the arm is on that side as you face the piece.</p>`; }
   } else h += `<p class="hint">Tap + to add a piece. Your pieces show up here.</p>`;
@@ -480,6 +511,7 @@ function printHTML(){
       <tr><td>${dc} · ${b.depth}″${b.cover==='Leather'?' Leather':''}</td><td>${arm.c} · ${arm.n}${arm.up?'*':''}</td><td>${back.c} · ${back.n}</td><td>${leg.c} · ${leg.n}${leg.up?'*':''}</td><td>${fin.c} · ${fin.n}${b.leg==='1'?'*':''}</td><td>${esc(b.fabric)}${b.color?' — '+esc(b.color):''}</td><td>${esc(b.core||'')}</td></tr></table>
       <table style="margin-top:6px"><tr>${b.prog==='sect'?'<th>Pos.</th>':''}<th>Item</th><th>Description</th><th>Qty</th><th>Approx. size (W × D × H)</th><th>Option codes (steps 1–6)</th></tr>` +
       b.items.map((it,ii) => { const p = find(P.pieces,it.c); return `<tr>${b.prog==='sect'?`<td>${ii+1}</td>`:''}<td>${p.c}</td><td>${esc(p.n)}</td><td>${it.q}</td><td>${sizeTxt(p, NARROW_ARMS.includes(b.arm))}</td><td>${[dc,p.c,arm.c,back.c,leg.c,fin.c].join(' · ')}</td></tr>`; }).join('') + `</table>`;
+    if (b.prog==='stat') h += `<div class="p-plan pplan">${piecesHTML(b, 170)}</div><p class="p-note">Drawn from above, to scale, front edge in bold. Sizes approximate.</p>`;
     if (b.prog==='sect') { const svg = sectSVG(b.items, P.pieces, {narrow: NARROW_ARMS.includes(b.arm), width:420, height:220}); if (svg) h += `<div class="p-plan">${svg}</div>`; }
     if (b.prog==='sect') { const w = runWidth(b); h += `<p class="p-note">Drawing is from above, front at the bottom; approximate. Sectional pieces listed left to right as you face it. LF/RF = arm on the left/right as you face the piece.${w?` Straight run ≈ ${w}″ wide.`:''}</p>`; }
     h += `</div>`;
