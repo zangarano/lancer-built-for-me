@@ -264,15 +264,16 @@ function sectSVG(items, pieces, opts = {}){
   const main = list.filter(x => x.c !== 'OT'), otts = list.filter(x => x.c === 'OT');
   if (!main.length) return '';
   // split into straight segments to pick the starting direction
-  const segLen = [0]; main.forEach(x => {
+  const segLen = [0], kinds = []; main.forEach(x => {
     const p = pc(x.c), L = plen(p), D = 37;
-    if (CORNER_START.includes(x.c)) { segLen.push(0); segLen[segLen.length - 1] += L - D; }
-    else if (CORNER_END.includes(x.c)) { segLen[segLen.length - 1] += L - D; segLen.push(0); }
-    else if (WEDGES.includes(x.c)) segLen.push(0);
+    if (CORNER_START.includes(x.c)) { kinds.push('start'); segLen.push(0); segLen[segLen.length - 1] += L - D; }
+    else if (CORNER_END.includes(x.c)) { kinds.push('end'); segLen[segLen.length - 1] += L - D; segLen.push(0); }
+    else if (WEDGES.includes(x.c)) { kinds.push('wedge'); segLen.push(0); }
     else segLen[segLen.length - 1] += L;
   });
   const turns = segLen.length - 1;
-  let d = turns === 0 ? [1, 0] : turns === 1 ? (segLen[0] >= segLen[1] ? [1, 0] : [0, -1]) : [0, -1];
+  // One corner: a corner sofa/loveseat always lies along the back, so its arm reads left/right and its corner sits on the side without the arm
+  let d = turns === 0 ? [1, 0] : turns === 1 ? (kinds[0] === 'end' ? [1, 0] : kinds[0] === 'start' ? [0, -1] : (segLen[0] >= segLen[1] ? [1, 0] : [0, -1])) : [0, -1];
   let pt = [0, 0];
   const shapes = [], labels = [], PTS = [];
   const add = (v, a, k) => [v[0] + a[0] * k, v[1] + a[1] * k];
