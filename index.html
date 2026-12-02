@@ -243,8 +243,10 @@ const NARROW_ARMS = ['4','6']; // Track, Cigar → shorter lengths
 const KEY = 'lancer-bfm-v1';
 let S = load() || {builds:[newBuild()], cust:{}};
 function newBuild(){ return {prog:'', cover:'', depth:'', items:[], arm:'', back:'', leg:'', fin:'', fabric:'', color:'', core:''}; }
-function load(){ try{ return JSON.parse(localStorage.getItem(KEY)); }catch(e){ return null; } }
-function save(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} }
+// Draft lives only for this tab (survives a refresh, cleared when the tab/browser closes) so the next person on a shared device starts fresh
+try{ localStorage.removeItem(KEY); }catch(e){}
+function load(){ try{ return JSON.parse(sessionStorage.getItem(KEY)); }catch(e){ return null; } }
+function save(){ try{ sessionStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} }
 const $ = id => document.getElementById(id);
 const esc = s => String(s??'').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const find = (arr,c) => arr.find(x => x.c === c);
