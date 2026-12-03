@@ -209,9 +209,9 @@ const PROGRAMS = {
     {c:'AL', n:'Armless Loveseat',                   s:[48,48,37,38], armless:true},
     {c:'LL', n:'Left-Facing 1 Arm Loveseat',         s:[53,50,37,38]},
     {c:'RL', n:'Right-Facing 1 Arm Loveseat',        s:[53,50,37,38]},
-    {c:'LS', n:'Left-Facing 1 Arm Sofa',             s:[76,73,37,38]},
-    {c:'RS', n:'Right-Facing 1 Arm Sofa',            s:[76,73,37,38]},
-    {c:'AS', n:'Armless Sofa',                       s:[72,72,37,38], armless:true},
+    {c:'LS', n:'Left-Facing 1 Arm Sofa',             s:[76,73,37,38], seats:3},
+    {c:'RS', n:'Right-Facing 1 Arm Sofa',            s:[76,73,37,38], seats:3},
+    {c:'AS', n:'Armless Sofa',                       s:[72,72,37,38], armless:true, seats:3},
     {c:'QL', n:'Left-Facing 1 Arm Queen Sleeper',    s:[76,73,37,38]},
     {c:'QR', n:'Right-Facing 1 Arm Queen Sleeper',   s:[76,73,37,38]},
     {c:'AQ', n:'Armless Queen Sleeper',              s:[72,72,37,38], armless:true},
@@ -237,6 +237,11 @@ const CORNER_PIECES = ['CL','CR','CA','CB','WE','PW'];
 const isCorner = c => CORNER_PIECES.includes(c);
 function seq(b){ const out=[]; b.items.forEach(it => { if (it.c==='OT') return; for (let q=0;q<it.q;q++) out.push(it.c); }); return out; }
 function cornerClash(b){ if (b.prog!=='sect') return false; const a=seq(b); return a.some((c,i)=> i && isCorner(c) && isCorner(a[i-1])); }
+// Arms: left-arm pieces start the run, right-arm pieces end it, so wedges/corners land on the armless side
+const L_ARM = ['LS','LL','LC','LCH','QL','CL','CA'], R_ARM = ['RS','RL','RC','RCH','QR','CR','CB'];
+const rank = c => c==='OT' ? 3 : L_ARM.includes(c) ? 0 : R_ARM.includes(c) ? 2 : 1;
+function placed(items, c){ const a = items.map(x=>({...x})); let i = a.length; while (i > 0 && rank(a[i-1].c) > rank(c)) i--; a.splice(i, 0, {c, q:1}); return a; }
+function armClash(b){ if (b.prog!=='sect') return false; const a=seq(b); return a.some((c,i)=> (L_ARM.includes(c) && i>0) || (R_ARM.includes(c) && i<a.length-1)); }
 const NARROW_ARMS = ['4','6']; // Track, Cigar → shorter lengths
 
 /* ================= STATE ================= */
@@ -287,13 +292,13 @@ function sectSVG(items, pieces, opts = {}){
   const turn = () => { d = [-d[1], d[0]]; };       // turn toward the viewer
   const poly = (pts, cls) => (PTS.push(...pts), shapes.push(`<path class="${cls}" d="M${pts.map(q => q[0].toFixed(1) + ' ' + q[1].toFixed(1)).join('L')}z"/>`));
   const rectAlong = (p0, L, D0, D1, cls) => { const n = left(d); const a = add(p0, n, -D0), b = add(add(p0, d, L), n, -D0), c = add(add(p0, d, L), n, -D1), e = add(p0, n, -D1); poly([a, b, c, e], cls); };
-  const straight = (L, D, armS, armE, pos, code, chaise) => {
+  const straight = (L, D, armS, armE, pos, code, chaise, seats) => {
     rectAlong(pt, L, 0, D, 'f');                                   // body
     rectAlong(pt, L, 0, BACK, 'o');                                // back
     let s0 = 0, s1 = L;
     if (armS) { rectAlong(pt, ARMW, 0, D, 'o'); s0 = ARMW; }
     if (armE) { rectAlong(add(pt, d, L - ARMW), ARMW, 0, D, 'o'); s1 = L - ARMW; }
-    const seatL = s1 - s0, n = Math.max(1, Math.round(seatL / (chaise ? 99 : 30)));
+    const seatL = s1 - s0, n = seats || Math.max(1, Math.round(seatL / (chaise ? 99 : 30)));
     for (let i = 1; i < n; i++) { const q = add(pt, d, s0 + seatL * i / n); const nn = left(d); shapes.push(`<path class="l" d="M${add(q, nn, -BACK).join(' ')}L${add(q, nn, -D).join(' ')}"/>`); }
     labels.push({at: add(add(pt, d, L / 2), left(d), -(BACK + (D - BACK) / 2)), pos, code});
     pt = add(pt, d, L);
@@ -324,7 +329,7 @@ function sectSVG(items, pieces, opts = {}){
     if (WEDGES.includes(x.c)) corner(37, x.pos, x.c, x.c === 'PW');
     else if (CORNER_START.includes(x.c)) { const save = labels.length; corner(37, 0, ''); straight(L - 37, D, false, aE, x.pos, x.c); }
     else if (CORNER_END.includes(x.c)) { straight(L - 37, D, aS, false, x.pos, x.c); corner(37, 0, ''); }
-    else straight(L, D, aS, aE, x.pos, x.c, /CH$/.test(x.c));
+    else straight(L, D, aS, aE, x.pos, x.c, /CH$/.test(x.c), p.seats);
   });
   // bounds of the main piece
   const xs = PTS.map(q => q[0]), ys = PTS.map(q => q[1]);
@@ -396,9 +401,9 @@ function buildHTML(b, bi){
     <div class="tiles" style="margin-top:8px">${DEPTHS.map((d,i)=>{const code=(b.cover==='Leather'?'L':'')+(i+1);return `<button type="button" class="tile ${b.depth===d?'on':''}" onclick="pick(${bi},'depth','${d}')"><span>${d}″ seat</span><span class="code">${b.cover?code:''}</span></button>`;}).join('')}</div></div>`;
   // 3 pieces
   const narrow = NARROW_ARMS.includes(b.arm);
-  h += `<div class="step" id="b${bi}-items"><h3>3. Choose your ${b.prog==='sect'?'sectional pieces':'pieces'} ${b.prog==='sect'?'<small>— add them left to right as you face the sectional</small>':''}</h3>`;
+  h += `<div class="step" id="b${bi}-items"><h3>3. Choose your ${b.prog==='sect'?'sectional pieces':'pieces'} ${b.prog==='sect'?'<small>— added left to right as you face it — arms go to the ends automatically</small>':''}</h3>`;
   const catalog = `<div class="pieces" style="margin-top:10px">` +
-    P.pieces.filter(p => !(b.depth===NO_SLEEPER_DEPTH && isSleeper(p))).map(p => `<div class="piece"><div class="nm">${esc(p.n)}<span class="code">${p.c} · ${sizeTxt(p,narrow)}</span></div><button type="button" aria-label="Add ${esc(p.n)}" onclick="addItem(${bi},'${p.c}')" ${b.prog==='sect' && isCorner(p.c) && isCorner(seq(b).slice(-1)[0]) ? 'disabled title="Can\'t go right after another corner piece"' : ''}>+</button></div>`).join('') + `</div>`;
+    P.pieces.filter(p => !(b.depth===NO_SLEEPER_DEPTH && isSleeper(p))).map(p => `<div class="piece"><div class="nm">${esc(p.n)}<span class="code">${p.c} · ${sizeTxt(p,narrow)}</span></div><button type="button" aria-label="Add ${esc(p.n)}" onclick="addItem(${bi},'${p.c}')" ${b.prog==='sect' && isCorner(p.c) && cornerClash({prog:'sect', items:placed(b.items,p.c)}) ? 'disabled title="Can\'t go next to another corner piece"' : ''}>+</button></div>`).join('') + `</div>`;
   if (b.items.length){
     h += `<ul class="chosen" style="margin-top:0">` + b.items.map((it,ii) => { const p = find(P.pieces,it.c); return `<li><span class="n">${ii+1}</span><span class="t">${esc(p.n)}<small>${p.c} · ${sizeTxt(p,narrow)}</small></span>
       <span class="qty"><button type="button" onclick="qty(${bi},${ii},-1)" aria-label="Less">−</button><input type="number" min="1" value="${it.q}" onchange="setQty(${bi},${ii},this.value)" aria-label="Quantity"><button type="button" onclick="qty(${bi},${ii},1)" aria-label="More">+</button></span>
@@ -406,6 +411,7 @@ function buildHTML(b, bi){
       <button type="button" onclick="delItem(${bi},${ii})" aria-label="Remove">✕</button></li>`; }).join('') + `</ul>`;
     if (b.prog==='sect'){ const svg = sectSVG(b.items, P.pieces, {narrow: NARROW_ARMS.includes(b.arm), width:560, height:340}); if (svg) h += `<div class="plan" aria-label="Drawing of your sectional from above">${svg}</div>`; }
     if (b.prog==='stat') h += `<div class="plan pplan" aria-label="Drawings of your pieces from above">${piecesHTML(b, 240)}</div><p class="hint">Drawn from above, to scale, front edge in bold.</p>`;
+    if (armClash(b)) h += `<p class="hint bad">An arm is in the middle of the sectional. Left-facing pieces go first (left end), right-facing pieces go last (right end); wedges and armless pieces go between.</p>`;
     if (cornerClash(b)) h += `<p class="hint bad">Two corner pieces can't sit next to each other. Put a sofa, loveseat or chair between them, or remove one.</p>`;
     if (b.prog==='sect'){ const w = runWidth(b); if (w) h += `<p class="hint">Left-facing / right-facing = the arm is on that side as you face the piece. Pieces in a straight run add up to about <b>${w}″</b> wide.</p>`; else h += `<p class="hint">Left-facing / right-facing = the arm is on that side as you face the piece.</p>`; }
   } else h += `<p class="hint">Tap + to add a piece. Your pieces show up here.</p>`;
@@ -449,7 +455,7 @@ function pick(bi, f, v){
   render(); clearMsg();
 }
 function setv(bi,f,v){ S.builds[bi][f] = v; save(); clearMsg(); }
-function addItem(bi,c){ const b=S.builds[bi]; if (b.prog==='sect' && isCorner(c) && isCorner(seq(b).slice(-1)[0])) return; if (b.prog==='stat' && b.items.find(i=>i.c===c)) b.items.find(i=>i.c===c).q++; else b.items.push({c,q:1}); render(); clearMsg(); }
+function addItem(bi,c){ const b=S.builds[bi]; if (b.prog==='sect'){ const a=placed(b.items,c); if (isCorner(c) && cornerClash({prog:'sect',items:a})) return; b.items=a; render(); clearMsg(); return; } if (b.prog==='stat' && b.items.find(i=>i.c===c)) b.items.find(i=>i.c===c).q++; else b.items.push({c,q:1}); render(); clearMsg(); }
 function delItem(bi,ii){ S.builds[bi].items.splice(ii,1); render(); }
 function qty(bi,ii,d){ const b=S.builds[bi], it=b.items[ii]; it.q=Math.max(1,it.q+d); if (b.prog==='sect' && isCorner(it.c)) it.q=1; render(); }
 function setQty(bi,ii,v){ const b=S.builds[bi], it=b.items[ii]; it.q=Math.max(1,parseInt(v)||1); if (b.prog==='sect' && isCorner(it.c)) it.q=1; render(); }
@@ -469,6 +475,7 @@ function missing(){
     if (!b.cover || !b.depth) out.push([`b${bi}-depth`, tag+'cover and seat depth']);
     if (!b.items.length) out.push([`b${bi}-items`, tag+'at least one piece']);
     else if (cornerClash(b)) out.push([`b${bi}-items`, tag+'two corner pieces can\'t sit next to each other']);
+    else if (armClash(b)) out.push([`b${bi}-items`, tag+'an arm is in the middle of the sectional — move left-facing pieces to the start, right-facing to the end']);
     if (!b.arm) out.push([`b${bi}-arm`, tag+'arm']);
     if (!b.back) out.push([`b${bi}-back`, tag+'back']);
     if (!b.leg) out.push([`b${bi}-leg`, tag+'leg']);
